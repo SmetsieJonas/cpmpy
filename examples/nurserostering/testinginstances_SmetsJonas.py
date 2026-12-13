@@ -318,14 +318,21 @@ def vmus_progression_ordered(constraints, variables, solver="exact", time_limit=
     return vmus_progression(constraints, variables, solver=solver, time_limit=time_limit, ordered=True)
 
 ############################################################################################
-# CHECK (not timed): is the result really a VMUS?
+# CHECK (optional, not timed): is the result really a VMUS?
 ############################################################################################
-def check_vmus(constraints, variables, vmus, solver="exact"):
-    """Impossible with all variables of vmus, and possible as soon as any one of them is left out.
-    Uses its own, fresh solver, separate from the algorithms. Returns True or False."""
+def check_vmus(constraints, vmus, solver="ortools"):
+    """Checks the result straight from the definition, independent of the algorithms:
+    no switches, no setup(), no rules_on(), and another solver (OR-Tools instead of Exact).
+    For a set of variables: put the constraints whose variables ALL lie in that set in a fresh model.
+    vmus must be impossible, and possible as soon as any one of its variables is left out.
+    Returns True or False."""
     t0 = time.time()
-    s, cons, switch, scope, rules_of = setup(constraints, variables, solver)
-    possible = lambda vs: s.solve(assumptions=[switch[i] for i in rules_on(set(vs), scope, rules_of)])
+    scope = [set(get_variables(c)) for c in constraints]   # the variables of each constraint
+
+    def possible(var_list):  # a fresh model with only the constraints inside var_list
+        var_set = set(var_list)
+        return cp.Model([c for c, sc in zip(constraints, scope) if sc <= var_set]).solve(solver=solver)
+
     ok = not possible(vmus) and all(possible([u for u in vmus if u is not v]) for v in vmus)
     print(f"check: {'OK, this is a VMUS' if ok else 'NOT a VMUS'} ({time.time() - t0:.2f}s, not counted)")
     return ok
@@ -352,4 +359,4 @@ if __name__ == "__main__":
     vmus = ALGORITHMS[ALGORITHM](constraints, list(x.flat), time_limit=TIME_LIMIT)
     print("VMUS:", vmus)
     if CHECK and vmus is not None:
-        check_vmus(constraints, list(x.flat), vmus)
+        check_vmus(constraints, vmus)
