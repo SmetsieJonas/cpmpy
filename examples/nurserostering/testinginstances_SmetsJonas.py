@@ -276,13 +276,18 @@ def vmus_progression(constraints, variables, solver="exact", time_limit=None, or
         calls = 1
         needed, cand = [], S                         # always true: needed + cand is impossible
         while True:
-            if needed and impossible(needed):        # check between rounds: needed alone impossible -> done
+            if not cand:  # no candidates left: needed alone is impossible (known) -> done
+                break
+            if needed and impossible(needed):  # check between rounds: needed alone impossible -> done
                 break
             # jump ahead: first 1, 2, 4, 8 ... candidates, until it becomes impossible
-            ok = 0                                   # first `ok` candidates (with needed): known possible
+            ok = 0  # first `ok` candidates (with needed): known possible
             size = 1
             while True:
                 size = min(size, len(cand))
+                if size == len(cand):  # needed + all candidates: known impossible, no solver call
+                    bad = size
+                    break
                 if impossible(needed + cand[:size]):
                     bad = size                       # first `bad` candidates (with needed): impossible
                     break
@@ -352,7 +357,7 @@ ALGORITHMS = {
 if __name__ == "__main__":
     INSTANCE = 2                                     # <- which instance (1..24)
     TIME_LIMIT = 300                                 # <- seconds for finding the VMUS (setup not counted), or None
-    ALGORITHM = "deletion"                           # <- which algorithm (a name from ALGORITHMS)
+    ALGORITHM = "progression"                           # <- which algorithm (a name from ALGORITHMS)
     CHECK = True                                     # <- afterwards check that the result is a VMUS (not timed)
 
     constraints, x = build_hard_model(Path(__file__).parent / f"Instance{INSTANCE}.txt")
